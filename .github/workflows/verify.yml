@@ -1,0 +1,53 @@
+name: Verify BurnReplay
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: JDK ${{ matrix.java }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, java: 17 }
+          - { os: windows-2025, java: 21 }
+          - { os: ubuntu-24.04, java: 25 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Reproduce the example data
+        run: |
+          python examples/generate.py
+          git diff --exit-code -- examples/minutes.csv
+      - name: Run unit tests and package the CLI
+        shell: bash
+        run: ./gradlew --no-daemon --console=plain test distZip
+      - name: Check both gate outcomes, CSV and Prometheus parity and all five MCP tools
+        run: |
+          python -m pip install --disable-pip-version-check mcp==1.26.0
+          python -m zipfile -e build/distributions/burnreplay-0.1.0.zip build/unpacked
+          python checks/client_replay.py build/unpacked/burnreplay-0.1.0
+      - name: Exercise the Unix launcher with the revised policy
+        if: runner.os == 'Linux'
+        run: |
+          unzip -q build/distributions/burnreplay-0.1.0.zip -d build/cli
+          cd build/cli/burnreplay-0.1.0
+          bin/burnreplay replay --csv examples/minutes.csv --config examples/revised.json --out results --gate 1
+          test -s results/report.html
