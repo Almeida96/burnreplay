@@ -1,0 +1,22 @@
+{
+  "service": "checkout-api",
+  "sloPercent": 99.9,
+  "baseline": {
+    "name": "Current",
+    "rules": [
+      {"id":"rapid", "shortMinutes":5, "longMinutes":30, "threshold":6, "minRequests":500, "holdMinutes":1}
+    ]
+  },
+  "candidate": {
+    "name": "Proposed",
+    "rules": [
+      {"id":"rapid", "shortMinutes":5, "longMinutes":30, "threshold":14.4, "minRequests":500, "holdMinutes":2},
+      {"id":"sustained", "shortMinutes":15, "longMinutes":60, "threshold":6, "minRequests":500, "holdMinutes":3}
+    ]
+  },
+  "incidents": [
+    {"id":"checkout-timeouts", "start":"2026-04-15T09:30:00Z", "end":"2026-04-15T09:45:00Z"},
+    {"id":"issuer-declines", "start":"2026-04-15T11:00:00Z", "end":"2026-04-15T11:12:00Z"},
+    {"id":"slow-settlement", "start":"2026-04-15T12:30:00Z", "end":"2026-04-15T13:25:00Z"}
+  ]
+}
