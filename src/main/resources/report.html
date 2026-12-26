@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>BurnReplay · Paging policy comparison</title>
+<style>
+:root {
+  --ink:#182321; --dim:#52615d; --rule:#d3dcd7; --paper:#f6f7f3; --green:#006a50; --blue:#2955ac;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:15px/1.48 system-ui,sans-serif; font-variant-numeric:tabular-nums; color:var(--ink); background:var(--paper);
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,p,figure { margin:0 }
+body { overflow-wrap:anywhere }
+header,main,footer { width:min(1140px,92%); margin:auto }
+.flex { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+header { border-bottom:1px solid var(--rule); padding:18px 0 }
+.brand { font-size:1.23rem; font-weight:720; letter-spacing:-.05em; display:flex; gap:9px; align-items:center }
+.brand svg { color:var(--green) }
+.brand span { color:var(--dim); font-size:.9rem; font-weight:470; letter-spacing:0; border-left:1px solid var(--rule); padding-left:14px; margin-left:6px }
+button,input,select { font:inherit; color:inherit }
+button,select,input[type=search] { background:white; border:1px solid #a0aea7; border-radius:7px; padding:7px 12px; min-height:38px }
+button,select,summary { cursor:pointer }
+button:not([disabled]):hover,select:hover { border-color:var(--ink); background:#edf1ee }
+button:disabled { color:#69746f; background:var(--paper); cursor:default; border-color:var(--rule) }
+:focus-visible { outline:3px solid var(--blue); outline-offset:3px }
+#print { display:flex; gap:8px; align-items:center; font-size:.9rem; font-weight:570; background:transparent }
+.intro { margin:30px 0 22px }
+h1 { font-size:clamp(1.85rem,3.6vw,2.9rem); line-height:1.15; font-weight:670; letter-spacing:-.05em }
+h2 { font-size:1.21rem; letter-spacing:-.025em; font-weight:660 }
+h3 { font-size:1rem; font-weight:640 }
+.muted { color:var(--dim); font-size:.91rem }
+#range { font: .9rem/1.5 var(--mono); margin-top:7px }
+#totals { display:flex; flex-wrap:wrap; gap:6px 22px; color:var(--dim); margin-top:14px; font-size:.91rem }
+#totals b { color:var(--ink); font-weight:650 }
+#totals .missing { color:#a0390d }
+.summary { border:1px solid var(--rule); background:white; border-radius:12px; margin-bottom:16px }
+table { width:100%; border-collapse:collapse; text-align:right; line-height:1.4 }
+th,td { padding:13px 19px; border-bottom:1px solid var(--rule) }
+th:first-child { text-align:left }
+thead th,.row-label { color:var(--dim); font-weight:520; font-size:.84rem }
+tbody th { font-weight:620 }
+#score td { font-weight:560; font-size:1.09rem }
+#score th[scope=row] { width:24% }
+#score th span { display:block; padding-left:18px; font-size:.85rem; font-weight:440; color:var(--dim) }
+.mark::before { content:""; display:inline-block; width:10px; height:10px; margin-right:8px; background:var(--blue); border-radius:2px }
+.candidate::before { background:var(--green); border-radius:50% }
+#verdict { padding:14px 19px; background:#ecf1ed; border-radius:0 0 12px 12px; font-size:.96rem }
+#verdict strong { font-weight:650 }
+#verdict .loss { color:#943309 }
+figure { background:#14251f; color:#fff; padding:21px 24px 15px; border-radius:12px }
+figure .muted { color:#c2d2cb }
+.key { display:inline-flex; align-items:center; gap:8px; font-size:.85rem }
+.key::before { content:""; display:inline-block; width:18px; height:12px; background:repeating-linear-gradient(-45deg,#354941,#354941 3px,#90a49c 3px,#90a49c 5px) }
+.chart { display:grid; grid-template-columns:max-content minmax(0,1fr); column-gap:18px; margin:17px 0 4px }
+#tracks { display:grid; align-items:center; gap:0; font-size:.91rem; font-weight:550 }
+#tracks div { display:flex; height:40px; align-items:center }
+.plot { position:relative; margin:0 1px }
+canvas { width:100%; height:100%; display:block; position:absolute; inset:0 }
+#cursor { width:100%; height:100%; margin:0; position:absolute; inset:0; opacity:0; cursor:crosshair }
+.plot:focus-within { outline:2px solid #f4da9b; outline-offset:5px }
+#needle { position:absolute; width:2px; background:white; inset-block:0; transform:translateX(-1px); pointer-events:none }
+#needle::before { content:""; position:absolute; top:-3px; left:-4px; border-top:6px solid white; border-left:5px solid transparent; border-right:5px solid transparent }
+#ticks { grid-column:2; display:flex; justify-content:space-between; margin:7px 0 12px; font:.81rem var(--mono); color:#c2d2cb }
+#reading { border-top:1px solid #40534c; padding-top:13px; font:.86rem/1.6 var(--mono); color:#ecf8ee; display:block }
+.note { font-size:.86rem; color:var(--dim); margin:10px 0 20px }
+#evidence { padding-top:6px }
+.switch { display:flex; flex-wrap:wrap; gap:3px }
+.switch button { font-weight:570; border:0; background:transparent; color:var(--dim); padding:9px 14px }
+.switch button[aria-pressed=true],.switch button[aria-pressed=true]:hover { color:white; background:var(--ink) }
+.tools { margin:14px 0; font-size:.91rem; justify-content:flex-start }
+.tools [type=search] { width:min(100%,300px) }
+#count { margin-left:auto }
+#rows { background:white; border-radius:12px; border:1px solid var(--rule) }
+#rows details + details { border-top:1px solid var(--rule) }
+.item { display:grid; grid-template-columns:1.15fr 1.25fr 1fr 1fr .97fr 18px; align-items:center; gap:10px; padding:13px 19px; font-size:.93rem }
+.item::-webkit-details-marker { display:none }
+.item::marker { content:"" }
+summary.item::after { content:""; display:block; width:7px; height:7px; border:solid currentColor; border-width:0 1.7px 1.7px 0; transform:rotate(45deg) translateY(-2px) }
+details[open] > summary.item::after { transform:rotate(225deg) }
+summary.item:hover,details[open] > summary.item { background:#edf4f0; border-radius:9px }
+summary.item:focus-visible { border-radius:7px }
+.item > :first-child { font-weight:620 }
+.item > :nth-child(2) { font-family:var(--mono); font-size:.87rem }
+.row-label { padding-bottom:8px; padding-top:0; font-size:.84rem }
+.row-label > :nth-child(2) { font-family:inherit; font-size:inherit }
+.good { color:var(--green); font-weight:650 }
+.bad { color:#a03611; font-weight:650 }
+.detail { padding:16px 19px 20px; font-size:.91rem }
+.detail h3 { margin:18px 0 4px }
+.detail p + p { margin-top:6px }
+.detail table { max-width:820px; margin-top:6px }
+.detail td,.detail th { padding:7px 9px }
+.detail thead th { background:#f5f6f4 }
+nav { margin:14px 0 22px; font-size:.9rem }
+#rules { border-top:1px solid var(--rule); padding:16px 0 }
+#rules summary { font-weight:610; padding:4px 0 }
+#rules section { padding:10px 0 }
+#rules p { margin-top:8px; font-size:.92rem }
+footer { border-top:1px solid var(--rule); font-size:.85rem; color:var(--dim); padding:16px 0 36px }
+@media (max-width:920px) {
+  th,td { padding:10px }
+  .item { gap:6px; padding-inline:11px }
+}
+@media (max-width:780px) {
+  .brand span,.row-label,#ticks span:nth-child(even) { display:none }
+  .intro { margin:20px 0 }
+  figure { padding:17px 14px 14px }
+  .chart { column-gap:9px }
+  #tracks { font-size:.81rem }
+  #ticks { font-size:.75rem }
+  #score thead,.detail thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  #score tbody { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #score tr,.detail tr { display:block; padding:11px 13px }
+  #score tr + tr { border-left:1px solid var(--rule) }
+  #score th[scope=row],.detail th { width:100%; display:block; padding:0 0 8px }
+  #score td,.detail td { display:flex; justify-content:space-between; flex-wrap:wrap; gap:2px 7px; font-size:.93rem; padding:6px 0; border-bottom:none }
+  [data-label]::before { content:attr(data-label); color:var(--dim); font-weight:450; font-size:.84rem }
+  .item { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 19px; padding:13px; column-gap:12px; font-size:.9rem }
+  .item > :nth-child(2) { align-self:start }
+  .item > :nth-child(5) { grid-column:1 / 3 }
+  .item > [data-label]::before { display:block }
+  .item::after { grid-area:1 / 3 }
+  .switch button { font-size:.87rem; padding-inline:9px }
+  #count { margin-left:0 }
+  .tools { gap:7px }
+  #ticks span:nth-child(3) { text-align:center }
+  #ticks span:last-child { text-align:right }
+}
+@media print {
+  :root { background:white; font-size:10pt; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  header,main,footer { width:100% }
+  .tools,#print,.switch button[aria-pressed=false],nav,#cursor { display:none }
+  figure,#rows details,.summary { break-inside:avoid }
+  #count { display:block }
+  details:not([open]) > summary.item::after { display:none }
+}
+</style>
+</head>
+<body>
+<header class="flex">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" aria-hidden="true">
+      <path d="M6 10a12 12 0 1 1 0 13M6 4v6h6"/><path d="M3 17h7l3-4 4 8 3-5h4"/>
+    </svg>
+    BurnReplay <span>Paging policy comparison</span>
+  </div>
+  <button id="print">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true">
+      <path d="M4 6V2h10v4M4 13H2V6h14v7h-2M5 10h8v6H5z"/>
+    </svg> Print view
+  </button>
+</header>
+<main>
+  <noscript>Enable JavaScript to read this offline report, or open the JSON report.</noscript>
+  <section class="intro">
+    <h1 id="service"></h1>
+    <p class="muted" id="range"></p>
+    <div id="totals"></div>
+  </section>
+  <section class="summary" aria-label="Policy results">
+    <table id="score" aria-label="Policy results"></table>
+    <p id="verdict"></p>
+  </section>
+  <figure>
+    <div class="flex">
+      <h2>Replay timeline</h2>
+      <span class="key muted">Unknown evaluation</span>
+    </div>
+    <div class="chart">
+      <div id="tracks" aria-hidden="true"></div>
+      <div class="plot">
+        <canvas id="plot" aria-hidden="true"></canvas>
+        <input type="range" min="0" step="1" id="cursor" aria-label="Inspect timeline by minute" aria-describedby="hint">
+        <div id="needle"></div>
+      </div>
+      <div id="ticks" aria-hidden="true"></div>
+    </div>
+    <output id="reading" for="cursor"></output>
+  </figure>
+  <p class="note" id="hint">Drag or use the arrow keys to inspect a minute in UTC. Unknown intervals include warmup, missing data and low traffic.</p>
+  <section id="evidence" aria-labelledby="evidence-title">
+    <div class="flex">
+      <h2 id="evidence-title">Evidence</h2>
+      <div role="group" class="switch" aria-label="Evidence type" id="views"></div>
+    </div>
+    <div class="flex tools">
+      <input type="search" id="search" aria-label="Filter by ID or UTC time" placeholder="Filter by ID or UTC time">
+      <select id="policy" aria-label="Policy">
+        <option value="">Both policies</option><option value="baseline">Baseline</option><option value="candidate">Candidate</option>
+      </select>
+      <select id="filter" aria-label="Outcome"></select>
+      <span class="muted" id="count" role="status"></span>
+    </div>
+    <div class="item row-label" id="fields" aria-hidden="true"></div>
+    <div id="rows"></div>
+    <nav class="flex" aria-label="Evidence pages">
+      <button id="prev">Previous</button>
+      <span id="position"></span>
+      <button id="next">Next</button>
+    </nav>
+  </section>
+  <details id="rules"><summary>Policy rules and interpretation</summary></details>
+</main>
+<footer>All times are UTC. End times are exclusive. Print view includes the current evidence page and expanded details.</footer>
+<script>
+"use strict";
+const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob("__REPORT_BASE64__"), c => c.charCodeAt(0))));
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const sides = ["baseline", "candidate"];
+const title = s => s[0].toUpperCase() + s.slice(1).toLowerCase().replaceAll("_"," ");
+const count = n => n == null ? "—" : n.toLocaleString("en-US");
+const minutes = n => n == null ? "—" : count(n) + " min";
+const rate = n => n == null ? "—" : n.toLocaleString("en-US", {maximumFractionDigits:3}) + "×";
+const amount = (n, noun) => count(n) + " " + noun + (n === 1 ? "" : "s");
+const time = s => s.slice(0,16).replace("T"," ");
+const range = row => time(row.start) + " – " + time(row.end) + " UTC";
+const duration = row => minutes((Date.parse(row.end) - Date.parse(row.start)) / 60000);
+const labeled = data.incidents.length > 0;
+const meta = data.data;
+const delta = data.comparison;
+$("print").onclick = () => window.print();
+document.title = data.service + " · BurnReplay";
+$("service").textContent = data.service;
+$("range").textContent = range(meta);
+for (const [label,value] of [
+  ["SLO",data.sloPercent+"%"],["requests",count(meta.requests)],["errors",count(meta.errors)],
+  ["burn rate",rate(meta.burnRate)],["missing",minutes(meta.missingMinutes)]
+]) {
+  const part = el("span");
+  part.append(el("b",value)," "+label);
+  if (label === "missing" && meta.missingMinutes) part.className = "missing";
+  $("totals").append(part);
+}
+function table(target, headers, rows) {
+  const head = target.createTHead().insertRow();
+  for (const header of headers) {
+    const th = el("th",header);
+    th.scope = "col";
+    head.append(th);
+  }
+  const body = target.createTBody();
+  for (const [name,...cells] of rows) {
+    const tr = body.insertRow();
+    const th = el("th");
+    th.scope = "row";
+    th.append(name);
+    tr.append(th);
+    cells.forEach((cell,i) => {
+      const td = tr.insertCell();
+      td.dataset.label = headers[i+1];
+      td.textContent = cell;
+    });
+  }
+}
+const columns = ["Policy","Pages","Firing time","Unknown"];
+if (labeled) columns.push("Unmatched","Detected","Max delay");
+table($("score"),columns,sides.map(side => {
+  const policy = data[side], s = policy.summary;
+  const name = el("div",title(side),"mark "+side);
+  name.append(el("span",policy.name));
+  const row = [name,count(s.alertCount),minutes(s.firingMinutes),minutes(s.unknownMinutes)];
+  if (labeled) row.push(count(s.unmatchedAlerts),count(s.detectedIncidents)+" / "+count(data.incidents.length),minutes(s.maxDelayMinutes));
+  return row;
+}));
+const abs = Math.abs(delta.alertDelta);
+const difference = delta.alertDelta ? count(abs)+(delta.alertDelta < 0 ? " fewer" : " more")+" page"+(abs===1?"":"s") : "the same number of pages";
+$("verdict").append(el("strong","The candidate would trigger "+difference+"."));
+if (!labeled) $("verdict").append(" No incident labels were supplied. Detection and unmatched pages are unscored.");
+else {
+  if (delta.lost) $("verdict").append(el("strong"," It would miss "+amount(delta.lost,"incident")+" the baseline detected.","loss"));
+  if (delta.gained) $("verdict").append(" It would detect "+amount(delta.gained,"incident")+" the baseline missed.");
+  if (delta.slower) $("verdict").append(" Detection would take longer for "+amount(delta.slower,"incident")+".");
+  if (delta.faster) $("verdict").append(" Detection would be faster for "+amount(delta.faster,"incident")+".");
+  if (delta.inconclusive) $("verdict").append(" Insufficient evidence for "+amount(delta.inconclusive,"incident")+".");
+  if (!["lost","gained","faster","slower","inconclusive"].some(k => delta[k])) $("verdict").append(" Incident detection is unchanged.");
+}
+
+// Keep one canvas for the full timeline. Each interval remains available in the tables.
+const start = Date.parse(meta.start);
+const lengthMinutes = (Date.parse(meta.end)-start)/60000;
+const offset = iso => (Date.parse(iso)-start)/60000;
+const lane = (name, spans, color) => ({
+  name, color, spans:spans.map(s => ({from:offset(s.start),to:offset(s.end),id:s.id ?? s.index}))
+});
+const lanes = [];
+if (labeled) lanes.push(lane("Incidents",data.incidents,"#ffc679"));
+for (const side of sides) {
+  const track = lane(title(side),data[side].alerts, side==="baseline"?"#91baff":"#61e4b8");
+  track.unknown = lane("",data[side].unknown,"").spans;
+  lanes.push(track);
+}
+lanes.forEach(row => $("tracks").append(el("div",row.name)));
+for (let step=0;step<=4;step++) {
+  const stamp = new Date(start+Math.floor(lengthMinutes*step/4)*60000).toISOString();
+  const label = lengthMinutes >= 5760 ? stamp.slice(5,10) : lengthMinutes>=1440 ? stamp.slice(5,10)+" "+stamp.slice(11,16) : stamp.slice(11,16);
+  $("ticks").append(el("span",lengthMinutes < 4 && step>0 && step<4 ? "" : label));
+}
+function draw() {
+  const canvas = $("plot"), w = canvas.clientWidth, h = canvas.clientHeight;
+  const scale = Math.min(3,window.devicePixelRatio || 1);
+  canvas.width = Math.round(w*scale);
+  canvas.height = Math.round(h*scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale,scale);
+  ctx.fillStyle = "#40534c";
+  for(let i=0;i<=8;i++) ctx.fillRect(Math.round((w-1)*i/8),0,1,h);
+  const y = h/lanes.length;
+  const unit = w/lengthMinutes;
+  function bars(list,top,color) {
+    ctx.fillStyle = color;
+    for (const {from,to} of list) ctx.fillRect(Math.min(from*unit,w-2),top,Math.max((to-from)*unit,2),18);
+  }
+  lanes.forEach((row,i) => {
+    const top = Math.round(y*(i+.5))-9;
+    ctx.fillStyle = "#2a4037";
+    ctx.fillRect(0,top,w,18);
+    if (row.unknown) {
+      ctx.save();
+      ctx.beginPath();
+      for (const {from,to} of row.unknown) ctx.rect(Math.min(from*unit,w-2),top,Math.max((to-from)*unit,2),18);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.lineWidth=2;
+      ctx.strokeStyle="#90a49c";
+      for(let x=0;x<w+18;x+=7) {
+        ctx.moveTo(x,top);
+        ctx.lineTo(x-18,top+18);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    bars(row.spans,top,row.color);
+  });
+}
+new ResizeObserver(draw).observe($("plot"));
+window.addEventListener("beforeprint",draw);
+const cursor = $("cursor");
+cursor.max = lengthMinutes-1;
+function inspect(at) {
+  cursor.value = at;
+  const t = Number(cursor.value);
+  const statuses = lanes.map(row => {
+    const active = item => item.from<=t && t<item.to;
+    if (!row.unknown) {
+      const ids = row.spans.filter(active).map(i=>i.id);
+      return ids.length > 2 ? amount(ids.length,"incident") : ids.join(", ") || "No incident label";
+    }
+    const span = row.spans.find(active);
+    return row.name+" "+(span ? "page #"+span.id : row.unknown.some(active) ? "unknown" : "quiet");
+  });
+  const reading = [time(new Date(start+t*60000).toISOString())+" UTC",...statuses].join("  ·  ");
+  $("reading").textContent = reading;
+  cursor.setAttribute("aria-valuetext",reading);
+  $("needle").style.left = (t+.5)*100/lengthMinutes+"%";
+}
+cursor.oninput = () => inspect(cursor.value);
+const lost = data.incidents.find(row => row.change==="LOST");
+inspect(lost ? offset(lost.start)+lost.baseline.delayMinutes : lanes.flatMap(row=>row.spans).sort((a,b)=>a.from-b.from)[0]?.from ?? lengthMinutes-1);
+
+const outcomes = {GAINED:"Gained", LOST:"Lost", FASTER:"Faster", SLOWER:"Slower", UNCHANGED:"Unchanged", INCONCLUSIVE:"Inconclusive"};
+const reason = {CLEARED:"Cleared", DATA_GAP:"Evaluation unknown", END_OF_INPUT:"End of input"};
+const pages = [], gaps = [];
+const pageMap = new Map();
+for (const side of sides) {
+  for (const alert of data[side].alerts) {
+    const page = {...alert,side};
+    pages.push(page);
+    pageMap.set(side+alert.index,page);
+  }
+  for (const gap of data[side].unknown) gaps.push({...gap,side});
+}
+const chronological = (a,b) => a.start.localeCompare(b.start);
+const collections = {
+  Incidents:[...data.incidents].sort(chronological),
+  Pages:pages.sort(chronological),
+  Unknown:gaps.sort(chronological)
+};
+const headers = {
+  Incidents:["Incident","Start (UTC)","Baseline delay","Candidate delay","Change"],
+  Pages:["Page","Start (UTC)","Duration","Incident labels","End reason"],
+  Unknown:["Policy","Start (UTC)","Duration","End (UTC)","State"]
+};
+const delay = d => d.status === "DETECTED" ? minutes(d.delayMinutes) : title(d.status);
+const results = row => {
+  if (row.id) return [row.id,time(row.start),delay(row.baseline),delay(row.candidate),outcomes[row.change]];
+  if (row.index) return [title(row.side)+" #"+row.index,time(row.start),duration(row),
+    labeled ? row.incidentIds.join(", ") || "Unmatched" : "Unscored",reason[row.reason]];
+  return [title(row.side),time(row.start),duration(row),time(row.end),"Unknown"];
+};
+function pageEvidence(parent,page) {
+  const policy = data[page.side];
+  parent.append(el("h3",title(page.side)+" #"+page.index+" · "+policy.name));
+  parent.append(el("p",range(page)+" · "+reason[page.reason],"muted"));
+  for (const item of page.evidence) {
+    const rule = policy.rules.find(rule=>rule.id===item.ruleId);
+    parent.append(el("p",rule.id+" · "+rule.threshold+"× threshold · "+count(rule.minRequests)+" minimum requests · "+minutes(rule.holdMinutes)+" hold"));
+    const t = el("table");
+    t.setAttribute("aria-label",title(page.side)+" rule "+rule.id+" at page start");
+    table(t,["Window at page start","Requests","Errors","Burn rate"],
+      ["short","long"].map(key => {
+        const w = item[key+"Window"];
+        return [minutes(rule[key+"Minutes"]),count(w.requests),count(w.errors),rate(w.burnRate)];
+      }));
+    parent.append(t);
+  }
+}
+function expand(container,row) {
+  const box = el("div",null,"detail");
+  if (row.id) {
+    box.append(el("p",row.id+" · "+range(row)+" · "+duration(row)));
+    for (const side of sides) {
+      const page = pageMap.get(side+row[side].alertIndex);
+      if (page) pageEvidence(box,page);
+      else if (row[side].status==="UNKNOWN") {
+        box.append(el("p",title(side)+" · Incomplete evidence during the incident."));
+      } else {
+        box.append(el("h3",title(side)+" · No page during the incident"));
+        for (const miss of row[side].misses) {
+          const why = miss.longestStreak === 0
+            ? "The lower of the two burn rates peaked at "+rate(miss.peakPairedBurnRate)+" at "+time(miss.peakAt)+" UTC. Both windows needed to reach "+miss.threshold+"×."
+            : "Both windows reached "+miss.threshold+"× for at most "+minutes(miss.longestStreak)+" in a row. The rule requires "+minutes(miss.holdMinutes)+".";
+          box.append(el("p",miss.ruleId+" · "+why));
+        }
+      }
+    }
+  } else if (row.index) {
+    box.append(el("p",labeled ? "Overlapping incidents · "+(row.incidentIds.join(", ") || "None") : "No incident labels supplied."));
+    pageEvidence(box,row);
+  } else {
+    box.append(el("p",data[row.side].name+" · "+range(row)));
+    box.append(el("p","The policy could not establish a result. Check window coverage, request counts and missing minutes."));
+  }
+  container.append(box);
+}
+let view = labeled ? "Incidents" : "Pages";
+let pageIndex = 0;
+const perPage = 10;
+function render(reset = true) {
+  if (reset) pageIndex=0;
+  const query = $("search").value.toLowerCase().trim();
+  const filter = $("filter").value;
+  const policy = $("policy").value;
+  const filtered = collections[view].filter(row => {
+    if (policy && row.side !== policy) return false;
+    if (filter && (row.id ? row.change : row.incidentIds.length ? "matched" : "unmatched") !== filter) return false;
+    return !query || [...results(row),time(row.end),row.start,row.end].join(" ").toLowerCase().includes(query);
+  });
+  const n = filtered.length;
+  const first = pageIndex*perPage;
+  $("count").textContent = n ? count(first+1)+"–"+count(Math.min(first+perPage,n))+" of "+count(n) : "0 results";
+  $("position").textContent = n ? "Page "+(pageIndex+1)+" of "+count(Math.ceil(n/perPage)) : "";
+  $("prev").disabled = pageIndex===0;
+  $("next").disabled = first+perPage >= n;
+  $("rows").replaceChildren();
+  $("fields").replaceChildren(...headers[view].map(name=>el("span",name)));
+  if (!n) $("rows").append(el("p",collections[view].length ? "No records match these filters." : "No "+view.toLowerCase()+(view==="Unknown"?" intervals":"")+" in this replay.","detail"));
+  for (const row of filtered.slice(first,first+perPage)) {
+    const item = el("details");
+    const summary = el("summary",null,"item");
+    const values = results(row);
+    summary.setAttribute("aria-label",values.map((v,i) => headers[view][i]+" "+v).join(", "));
+    values.forEach((value,i) => {
+      const cell = el("span",value);
+      if (i>1) cell.dataset.label = headers[view][i];
+      if (i===4 && row.change) {
+        if (["GAINED","FASTER"].includes(row.change)) cell.className="good";
+        if (["LOST","SLOWER"].includes(row.change)) cell.className="bad";
+      }
+      summary.append(cell);
+    });
+    item.append(summary);
+    item.ontoggle = () => {
+      if (!item.open) return;
+      inspect(offset(row.start));
+      if (item.children.length===1) expand(item,row);
+    };
+    $("rows").append(item);
+  }
+}
+function selectView(name) {
+  view = name;
+  for (const b of $("views").children) b.setAttribute("aria-pressed",b.value===name);
+  $("policy").hidden = view==="Incidents";
+  $("policy").value = "";
+  $("search").value = "";
+  $("filter").hidden = view==="Unknown" || !labeled;
+  $("filter").replaceChildren(new Option("All outcomes",""));
+  $("filter").value = "";
+  if (!$("filter").hidden) {
+    const choices = view==="Incidents" ? outcomes : {matched:"Matched",unmatched:"Unmatched"};
+    for (const [value,label] of Object.entries(choices)) $("filter").add(new Option(label,value));
+  }
+  render();
+}
+for (const name of Object.keys(collections)) {
+  if (name==="Incidents" && !labeled) continue;
+  const b = el("button",name+" ("+count(collections[name].length)+")");
+  b.value=name;
+  b.onclick = () => selectView(name);
+  $("views").append(b);
+}
+for (const id of ["filter","policy","search"]) $(id).oninput = () => render();
+for (const id of ["prev","next"]) $(id).onclick = () => {
+  pageIndex += id==="prev" ? -1 : 1;
+  render(false);
+  $("rows").querySelector("summary")?.focus();
+};
+selectView(view);
+for (const side of sides) {
+  const policy = data[side];
+  const section = el("section");
+  section.append(el("h3",title(side)+" · "+policy.name,"mark "+side));
+  for (const rule of policy.rules) {
+    section.append(el("p",rule.id+" · "+minutes(rule.shortMinutes)+" and "+minutes(rule.longMinutes)+" windows · "+rule.threshold+"× threshold · "+count(rule.minRequests)+" minimum requests · "+minutes(rule.holdMinutes)+" hold"));
+  }
+  $("rules").append(section);
+}
+$("rules").append(el("p","Burn rate divides the observed error fraction by the allowed error fraction. Both windows must meet the rule for the specified hold. The timeline gives narrow spans a minimum visible width. Expand a record to see its exact times."));
+if (labeled) $("rules").append(el("p","An active page at the start of an incident counts as zero delay. A page without an overlapping incident label is unmatched. Missing labels can leave real events unmatched."));
+</script>
+</body>
+</html>
